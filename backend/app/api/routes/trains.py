@@ -5,12 +5,68 @@ from app.database import get_db
 from app.services.train_service import TrainService
 from app.schemas import (
     TrainResponse,
+    TrainCreateRequest,
+    TrainUpdateRequest,
     TrainScheduleResponse,
     PaginatedResponse,
     ErrorResponse
 )
 
 router = APIRouter()
+
+
+@router.post(
+    "/trains",
+    response_model=TrainResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create Corridor Train Service",
+    responses={
+        400: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def create_train(
+    payload: TrainCreateRequest,
+    db: Session = Depends(get_db),
+):
+    return TrainService.create_train(db, payload)
+
+
+@router.patch(
+    "/trains/{train_number}",
+    response_model=TrainResponse,
+    summary="Update Corridor Train Service",
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def update_train(
+    train_number: str,
+    payload: TrainUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    return TrainService.update_train(db, train_number, payload)
+
+
+@router.delete(
+    "/trains/{train_number}",
+    summary="Delete Corridor Train Service",
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def delete_train(
+    train_number: str,
+    db: Session = Depends(get_db),
+):
+    TrainService.delete_train(db, train_number)
+    return {"message": f"Train '{train_number}' successfully deleted."}
+
 
 @router.get(
     "/trains",

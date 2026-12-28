@@ -17,7 +17,13 @@ import type {
   StationResponse,
   TrainResponse,
   TrainScheduleResponse,
+  TrainCreateRequest,
+  SectionCreateRequest,
   FreightTrainMovementResponse,
+  AdminConfigResponse,
+  AdminConfigUpdateRequest,
+  AdminHealthResponse,
+  AdminOverviewResponse,
 } from "./types";
 
 const RAW_BASE_URL = import.meta.env["VITE_API_BASE_URL"];
@@ -93,6 +99,18 @@ async function patchJson<T>(
   }
 }
 
+async function deleteJson<T>(path: string): Promise<{ status: number; data: T }> {
+  try {
+    const response = await apiClient.delete<T>(path);
+    return { status: response.status, data: response.data };
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response) {
+      return { status: error.response.status, data: error.response.data as T };
+    }
+    throw error;
+  }
+}
+
 export const api = {
   health: () => getJson<{ status: string }>("/api/v1/health"),
   healthDb: () =>
@@ -102,10 +120,22 @@ export const api = {
     getJson<PaginatedResponse<SectionResponse>>("/api/v1/sections", params),
   section: (sectionId: string) =>
     getJson<SectionResponse>(`/api/v1/sections/${encodeURIComponent(sectionId)}`),
+  createSection: (body: SectionCreateRequest) =>
+    postJson<SectionResponse>("/api/v1/sections", body),
+  updateSection: (sectionId: string, body: any) =>
+    patchJson<SectionResponse>(`/api/v1/sections/${encodeURIComponent(sectionId)}`, body),
+  deleteSection: (sectionId: string) =>
+    deleteJson<{ message: string }>(`/api/v1/sections/${encodeURIComponent(sectionId)}`),
   stations: (params?: { page?: number; page_size?: number; search?: string }) =>
     getJson<PaginatedResponse<StationResponse>>("/api/v1/stations", params),
   station: (stationId: string) =>
     getJson<StationResponse>(`/api/v1/stations/${encodeURIComponent(stationId)}`),
+  createStation: (body: any) =>
+    postJson<StationResponse>("/api/v1/stations", body),
+  updateStation: (stationId: string, body: any) =>
+    patchJson<StationResponse>(`/api/v1/stations/${encodeURIComponent(stationId)}`, body),
+  deleteStation: (stationId: string) =>
+    deleteJson<{ message: string }>(`/api/v1/stations/${encodeURIComponent(stationId)}`),
   assets: (params?: {
     section_id?: string;
     department?: string;
@@ -140,6 +170,12 @@ export const api = {
     getJson<TrainResponse>(`/api/v1/trains/${encodeURIComponent(trainNumber)}`),
   trainSchedule: (trainNumber: string) =>
     getJson<TrainScheduleResponse[]>(`/api/v1/trains/${encodeURIComponent(trainNumber)}/schedule`),
+  createTrain: (body: TrainCreateRequest) =>
+    postJson<TrainResponse>("/api/v1/trains", body),
+  updateTrain: (trainNumber: string, body: any) =>
+    patchJson<TrainResponse>(`/api/v1/trains/${encodeURIComponent(trainNumber)}`, body),
+  deleteTrain: (trainNumber: string) =>
+    deleteJson<{ message: string }>(`/api/v1/trains/${encodeURIComponent(trainNumber)}`),
   freightTrains: (params?: {
     movement_date?: string;
     traffic_priority?: string;
@@ -168,10 +204,13 @@ export const api = {
   aiInsights: () => getJson<AIInsightsResponse>("/api/v1/ai/insights"),
   runSimulation: (body: SimulationRunRequest) =>
     postJson<SimulationRunResponse>("/api/v1/simulation/run", body),
-  adminHealth: () => getJson<any>("/api/v1/admin/health"),
-  adminConfig: () => getJson<any>("/api/v1/admin/config"),
-  updateAdminConfig: (body: any) =>
-    postJson<any>("/api/v1/admin/config", body),
+  adminOverview: () => getJson<AdminOverviewResponse>("/api/v1/admin/overview"),
+  adminHealth: () => getJson<AdminHealthResponse>("/api/v1/admin/health"),
+  adminAssetsSummary: () => getJson<any>("/api/v1/admin/assets-summary"),
+  adminMaintenanceHealth: () => getJson<any>("/api/v1/admin/maintenance-health"),
+  adminConfig: () => getJson<AdminConfigResponse>("/api/v1/admin/config"),
+  updateAdminConfig: (body: AdminConfigUpdateRequest) =>
+    postJson<AdminConfigResponse>("/api/v1/admin/config", body),
 };
 
 

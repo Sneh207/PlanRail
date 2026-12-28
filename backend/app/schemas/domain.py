@@ -1,6 +1,7 @@
-from typing import Optional, List, Union, Literal
+from typing import Optional, List, Union, Literal, Dict, Any
 from datetime import date, time, datetime
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
 
 # Station Schemas
 class StationResponse(BaseModel):
@@ -13,6 +14,23 @@ class StationResponse(BaseModel):
     source_type: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class StationCreateRequest(BaseModel):
+    station_code: str = Field(..., min_length=1, max_length=20, description="Station uppercase code (e.g. NDLS, AGC)")
+    station_name: str = Field(..., min_length=1, max_length=100, description="Station display name")
+    latitude: float = Field(..., ge=-90.0, le=90.0, description="Latitude coordinate")
+    longitude: float = Field(..., ge=-180.0, le=180.0, description="Longitude coordinate")
+    km_from_ndls: Optional[float] = Field(None, ge=0.0, description="Distance from NDLS origin in km")
+    station_id: Optional[str] = Field(None, max_length=30, description="Optional custom station ID")
+    source_type: Optional[str] = Field("MANUAL_ADMIN", max_length=50)
+
+
+class StationUpdateRequest(BaseModel):
+    station_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    latitude: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    km_from_ndls: Optional[float] = Field(None, ge=0.0)
 
 # Section Schemas
 class SectionResponse(BaseModel):
@@ -29,6 +47,40 @@ class SectionResponse(BaseModel):
     geometry: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SectionCreateRequest(BaseModel):
+    section_id: Optional[str] = Field(
+        None, max_length=30, description="Custom unique section ID (auto-generated if omitted)"
+    )
+    from_station_code: str = Field(
+        ..., min_length=1, max_length=30, description="Origin/Start station code (must exist in stations table)"
+    )
+    to_station_code: str = Field(
+        ..., min_length=1, max_length=30, description="Destination/End station code (must exist in stations table)"
+    )
+    distance_km: float = Field(
+        ..., gt=0.0, le=500.0, description="Section track length in kilometers (> 0)"
+    )
+    track_configuration: Optional[str] = Field(
+        "DOUBLE", max_length=50, description="Track layout: DOUBLE, SINGLE, QUADRUPLE"
+    )
+    electrification: Optional[str] = Field(
+        "25kV AC", max_length=50, description="Electrification type: 25kV AC, ELECTRIFIED, NON_ELECTRIFIED"
+    )
+    traffic_class: Optional[str] = Field(
+        "HEAVY", max_length=50, description="Corridor traffic density class: HEAVY, HIGH, MEDIUM, LOW"
+    )
+
+
+class SectionUpdateRequest(BaseModel):
+    distance_km: Optional[float] = Field(None, gt=0.0, le=500.0, description="Track length in km")
+    track_configuration: Optional[str] = Field(None, max_length=50)
+    electrification: Optional[str] = Field(None, max_length=50)
+    traffic_class: Optional[str] = Field(None, max_length=50)
+    from_station_code: Optional[str] = Field(None, min_length=1, max_length=30)
+    to_station_code: Optional[str] = Field(None, min_length=1, max_length=30)
+
 
 # Asset Schemas
 class AssetResponse(BaseModel):
@@ -70,6 +122,7 @@ class MaintenanceRequestResponse(BaseModel):
     due_date: date
     overdue_days: Optional[int] = None
     baseline_risk_score: Optional[float] = None
+    description: Optional[str] = None
     status: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -82,12 +135,42 @@ class TrainResponse(BaseModel):
     train_number: str
     train_name: str
     train_type: str
-    origin_code: str
-    destination_code: str
-    service_pattern: str
-    is_synthetic_schedule: bool
+    origin_code: Optional[str] = None
+    destination_code: Optional[str] = None
+    service_pattern: Optional[str] = None
+    is_synthetic_schedule: bool = False
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class TrainCreateRequest(BaseModel):
+    train_number: str = Field(
+        ..., min_length=1, max_length=30, description="Unique train service number or code (e.g. 12002, 12004)"
+    )
+    train_name: str = Field(
+        ..., min_length=1, max_length=100, description="Official train name (e.g. Bhopal Shatabdi Express)"
+    )
+    train_type: str = Field(
+        "EXPRESS", min_length=1, max_length=50, description="Train classification: EXPRESS, PASSENGER, EMU, FREIGHT"
+    )
+    origin_code: Optional[str] = Field(
+        None, max_length=20, description="Origin terminal station code (e.g. NDLS)"
+    )
+    destination_code: Optional[str] = Field(
+        None, max_length=20, description="Destination terminal station code (e.g. AGC)"
+    )
+    service_pattern: Optional[str] = Field(
+        "DAILY", max_length=50, description="Timetable operational frequency (e.g. DAILY, MON-FRI, WEEKLY)"
+    )
+
+
+class TrainUpdateRequest(BaseModel):
+    train_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    train_type: Optional[str] = Field(None, max_length=50)
+    origin_code: Optional[str] = Field(None, max_length=20)
+    destination_code: Optional[str] = Field(None, max_length=20)
+    service_pattern: Optional[str] = Field(None, max_length=50)
+
 
 class TrainScheduleResponse(BaseModel):
     schedule_id: str
@@ -186,13 +269,112 @@ class AdminConfigResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 class AdminConfigUpdateRequest(BaseModel):
-    max_block_duration_hours: Optional[float] = None
-    emergency_priority_multiplier: Optional[float] = None
-    critical_freight_multiplier: Optional[float] = None
-    high_freight_multiplier: Optional[float] = None
-    auto_approval_threshold: Optional[float] = None
-    corridor_speed_limit_kmh: Optional[int] = None
-    dispatch_mode: Optional[str] = None
+    max_block_duration_hours: Optional[float] = Field(
+        None, ge=0.5, le=12.0, description="Max block duration in hours (0.5 to 12.0)"
+    )
+    emergency_priority_multiplier: Optional[float] = Field(
+        None, ge=1.0, le=5.0, description="Emergency priority multiplier (1.0 to 5.0)"
+    )
+    critical_freight_multiplier: Optional[float] = Field(
+        None, ge=1.0, le=5.0, description="Critical freight multiplier (1.0 to 5.0)"
+    )
+    high_freight_multiplier: Optional[float] = Field(
+        None, ge=1.0, le=5.0, description="High freight multiplier (1.0 to 5.0)"
+    )
+    auto_approval_threshold: Optional[float] = Field(
+        None, ge=0.0, le=100.0, description="Auto approval threshold score (0.0 to 100.0)"
+    )
+    corridor_speed_limit_kmh: Optional[int] = Field(
+        None, ge=30, le=250, description="Corridor speed limit in km/h (30 to 250)"
+    )
+    dispatch_mode: Optional[str] = Field(
+        None, description="Allowed modes: AUTOMATIC_OPTIMIZATION, MANUAL_DISPATCH, HYBRID_ASSIST, BALANCED, FREIGHT_HEAVY, MAINTENANCE_PRIORITY"
+    )
+
+    @field_validator("dispatch_mode")
+    @classmethod
+    def validate_dispatch_mode(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            allowed = {
+                "AUTOMATIC_OPTIMIZATION",
+                "MANUAL_DISPATCH",
+                "HYBRID_ASSIST",
+                "BALANCED",
+                "FREIGHT_HEAVY",
+                "MAINTENANCE_PRIORITY",
+            }
+            if v not in allowed:
+                raise ValueError(f"Dispatch mode must be one of {sorted(list(allowed))}")
+        return v
+
+
+
+class DatasetHealthItem(BaseModel):
+    dataset_name: str
+    table_name: str
+    count: int
+    status: str  # "AVAILABLE", "EMPTY", "DEGRADED", "ERROR"
+    provenance: str  # "REAL_RAILWAY_DATA", "SIMULATED_BY_PLANRAIL", "CP_SAT_OPTIMIZER", "TIMETABLE_FEED"
+    description: str
+    last_verified: Optional[str] = None
+
+class DataQualityCheck(BaseModel):
+    check_id: str
+    name: str
+    category: str
+    status: str  # "PASSED", "WARNING", "FAILED"
+    message: str
+    details: Optional[Dict[str, Any]] = None
+
+class AdminOverviewResponse(BaseModel):
+    status: str  # "HEALTHY", "DEGRADED", "ERROR"
+    database_connected: bool
+    database_dialect: str
+    kpis: Dict[str, int]
+    data_health: List[DatasetHealthItem]
+    quality_checks: List[DataQualityCheck]
+    timestamp: str
+
+
+class SubsystemHealth(BaseModel):
+    status: str  # "HEALTHY", "CONNECTED", "LOADED", "AVAILABLE", "ERROR"
+    message: str
+    healthy: bool
+    details: Optional[Dict[str, Any]] = None
+
+
+class AdminHealthResponse(BaseModel):
+    status: str  # "HEALTHY", "DEGRADED", "ERROR"
+    backend: SubsystemHealth
+    database: SubsystemHealth
+    xgboost: SubsystemHealth
+    shap: SubsystemHealth
+    cp_sat: SubsystemHealth
+    what_if: SubsystemHealth
+    ai_engine: Optional[Dict[str, Any]] = None
+    optimizer: Optional[Dict[str, Any]] = None
+    what_if_engine: Optional[Dict[str, Any]] = None
+    data_counts: Optional[Dict[str, int]] = None
+    timestamp: str
+
+
+class AdminAssetSummaryResponse(BaseModel):
+    total_assets: int
+    department_breakdown: Dict[str, int]
+    asset_type_breakdown: Dict[str, int]
+    criticality_breakdown: Dict[str, int]
+    condition_distribution: Dict[str, int]
+    assets_by_section: Dict[str, int]
+
+
+class AdminMaintenanceHealthResponse(BaseModel):
+    total_requests: int
+    status_breakdown: Dict[str, int]
+    severity_breakdown: Dict[str, int]
+    department_breakdown: Dict[str, int]
+    overdue_count: int
+    emergency_count: int
+
 
 
 # Optimization / Contract Schemas

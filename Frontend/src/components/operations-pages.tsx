@@ -24,6 +24,7 @@ import {
   X,
   BrainCircuit,
   ShieldAlert,
+  FileText,
 } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 
@@ -74,7 +75,7 @@ export function RailwayNetworkPage() {
   const assetsQuery = useQuery({ queryKey: ["planrail", "assets"], queryFn: api.assets });
   const maintenanceQuery = useQuery({
     queryKey: ["planrail", "maintenance", "network"],
-    queryFn: () => api.maintenance({ page_size: 150 }),
+    queryFn: () => api.maintenance({ page_size: 500 }),
   });
   const sections = asRecords(sectionsQuery.data);
   const stations = asRecords(stationsQuery.data);
@@ -84,11 +85,14 @@ export function RailwayNetworkPage() {
 
   const sectionEntries = useMemo(
     () =>
-      sections.map((record, index) => ({
-        record,
-        key: recordKey(record, index),
-        id: recordId(record),
-      })),
+      sections.map((record, index) => {
+        const id = sectionId(record) ?? `SEC-${index + 1}`;
+        return {
+          record,
+          key: id,
+          id,
+        };
+      }),
     [sections],
   );
   const selectedEntry = sectionEntries.find((entry) => entry.key === selectedKey) ?? null;
@@ -120,7 +124,8 @@ export function RailwayNetworkPage() {
   const networkError = sectionsQuery.error || stationsQuery.error || assetsQuery.error;
 
   function selectSection(record: JsonRecord, index = sections.indexOf(record)) {
-    setSelectedKey(recordKey(record, index));
+    const id = sectionId(record) ?? (index >= 0 ? `SEC-${index + 1}` : null);
+    setSelectedKey(id);
   }
 
   return (
@@ -173,6 +178,8 @@ export function RailwayNetworkPage() {
                         stations={stations}
                         sectionPoints={sectionPoints}
                         stationPoints={stationPoints}
+                        selectedSectionId={detailId}
+                        selectedSection={selectedSection}
                         onSectionSelect={selectSection}
                       />
                     </Suspense>
@@ -217,14 +224,17 @@ export function RailwayNetworkPage() {
                   </div>
                 </div>
                 <div className="divide-y divide-rail-ink/8">
-                  {sections.map((section, index) => (
-                    <SectionRow
-                      key={recordKey(section, index)}
-                      record={section}
-                      selected={selectedKey === recordKey(section, index)}
-                      onClick={() => selectSection(section, index)}
-                    />
-                  ))}
+                  {sections.map((section, index) => {
+                    const id = sectionId(section) ?? `SEC-${index + 1}`;
+                    return (
+                      <SectionRow
+                        key={id}
+                        record={section}
+                        selected={selectedKey === id}
+                        onClick={() => selectSection(section, index)}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             </section>
@@ -246,7 +256,7 @@ export function RailwayNetworkPage() {
 export function MaintenancePage() {
   const maintenanceQuery = useQuery({
     queryKey: ["planrail", "maintenance"],
-    queryFn: () => api.maintenance({ page: 1, page_size: 200 }),
+    queryFn: () => api.maintenance({ page: 1, page_size: 500 }),
   });
   const records = asRecords(maintenanceQuery.data);
   const [search, setSearch] = useState("");
@@ -255,10 +265,20 @@ export function MaintenancePage() {
   const [status, setStatus] = useState("all");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const selectedEntry =
-    records
-      .map((record, index) => ({ record, key: recordKey(record, index), id: recordId(record) }))
-      .find((entry) => entry.key === selectedKey) ?? null;
+  const maintenanceEntries = useMemo(
+    () =>
+      records.map((record, index) => {
+        const id = maintenanceRequestId(record) ?? `MR-${index + 1}`;
+        return {
+          record,
+          key: id,
+          id,
+        };
+      }),
+    [records],
+  );
+
+  const selectedEntry = maintenanceEntries.find((entry) => entry.key === selectedKey) ?? null;
 
   const detailQuery = useQuery({
     queryKey: ["planrail", "maintenance", selectedEntry?.id],
@@ -398,13 +418,13 @@ export function MaintenancePage() {
                   </thead>
                   <tbody className="divide-y divide-rail-ink/8">
                     {filtered.map((record, index) => {
-                      const key = recordKey(record, index);
+                      const id = maintenanceRequestId(record) ?? `MR-${index + 1}`;
                       return (
                         <MaintenanceRow
-                          key={key}
+                          key={id}
                           record={record}
-                          selected={selectedKey === key}
-                          onClick={() => setSelectedKey(key)}
+                          selected={selectedKey === id}
+                          onClick={() => setSelectedKey(id)}
                         />
                       );
                     })}
@@ -455,14 +475,17 @@ export function TrainsPage() {
   const [selectedFreightKey, setSelectedFreightKey] = useState<string | null>(null);
 
   // Filter passenger trains
-  const passengerEntries = passengerRecords.map((record, index) => ({
-    record,
-    key: trainKey(record, index),
-    number: readLabel(record, ["train_number", "trainNumber", "number", "id"]),
-  }));
+  const passengerEntries = passengerRecords.map((record, index) => {
+    const num = trainNumber(record) ?? `train-${index}`;
+    return {
+      record,
+      key: num,
+      number: trainNumber(record),
+    };
+  });
   const filteredPassenger = passengerEntries.filter(({ record }) => {
     const haystack = [
-      readLabel(record, ["train_number", "trainNumber", "number", "id"]),
+      trainNumber(record),
       readLabel(record, ["train_name", "trainName", "name"]),
       readLabel(record, ["train_type", "trainType", "type"]),
       readLabel(record, ["priority"]),
@@ -474,14 +497,17 @@ export function TrainsPage() {
   });
 
   // Filter freight trains
-  const freightEntries = freightRecords.map((record, index) => ({
-    record,
-    key: readLabel(record, ["freight_train_id", "id"]) ?? `freight-${index}`,
-    id: readLabel(record, ["freight_train_id", "id"]),
-  }));
+  const freightEntries = freightRecords.map((record, index) => {
+    const id = freightTrainId(record) ?? `freight-${index}`;
+    return {
+      record,
+      key: id,
+      id: freightTrainId(record),
+    };
+  });
   const filteredFreight = freightEntries.filter(({ record }) => {
     const haystack = [
-      readLabel(record, ["freight_train_id", "id"]),
+      freightTrainId(record),
       readLabel(record, ["commodity"]),
       readLabel(record, ["origin_station_code"]),
       readLabel(record, ["destination_station_code"]),
@@ -496,16 +522,16 @@ export function TrainsPage() {
 
   // Selected Passenger Train
   const selectedPassenger = passengerEntries.find((entry) => entry.key === selectedPassengerKey) ?? null;
-  const trainNumber = selectedPassenger?.number;
+  const selectedTrainNumber = selectedPassenger?.number;
   const passengerDetailQuery = useQuery({
-    queryKey: ["planrail", "train", trainNumber],
-    queryFn: () => api.train(trainNumber ?? ""),
-    enabled: Boolean(trainNumber) && activeTab === "passenger",
+    queryKey: ["planrail", "train", selectedTrainNumber],
+    queryFn: () => api.train(selectedTrainNumber ?? ""),
+    enabled: Boolean(selectedTrainNumber) && activeTab === "passenger",
   });
   const scheduleQuery = useQuery({
-    queryKey: ["planrail", "train", trainNumber, "schedule"],
-    queryFn: () => api.trainSchedule(trainNumber ?? ""),
-    enabled: Boolean(trainNumber) && activeTab === "passenger",
+    queryKey: ["planrail", "train", selectedTrainNumber, "schedule"],
+    queryFn: () => api.trainSchedule(selectedTrainNumber ?? ""),
+    enabled: Boolean(selectedTrainNumber) && activeTab === "passenger",
   });
   const passengerDetail = isRecord(passengerDetailQuery.data)
     ? passengerDetailQuery.data
@@ -659,9 +685,6 @@ export function TrainsPage() {
                     />
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge className="border-amber-500/30 bg-amber-500/10 font-mono text-[10px] text-amber-700">
-                      SIMULATED_BY_PLANRAIL
-                    </Badge>
                     <span className="font-mono text-[10px] tracking-[0.1em] text-rail-ink/40">
                       {filteredFreight.length} OF {freightRecords.length} RECORDS
                     </span>
@@ -1867,14 +1890,6 @@ function formatDateTime(value: number) {
   }).format(value);
 }
 
-function trainKey(record: JsonRecord, index: number) {
-  return readLabel(record, ["train_number", "trainNumber", "number", "id"]) ?? `train-${index}`;
-}
-
-function blockId(record: JsonRecord) {
-  return readLabel(record, ["block_id", "blockId", "id"]);
-}
-
 function blockKey(record: JsonRecord, index: number) {
   return blockId(record) ?? `block-${index}`;
 }
@@ -1917,6 +1932,23 @@ function SectionRow({
     "risk_level",
     "riskLevel",
   ]);
+  const startStation =
+    readLabel(record, [
+      "from_station_code",
+      "start_station",
+      "from_station_name",
+      "startStation",
+      "from",
+    ]) ?? "Start station unavailable";
+  const endStation =
+    readLabel(record, [
+      "to_station_code",
+      "end_station",
+      "to_station_name",
+      "endStation",
+      "to",
+    ]) ?? "End station unavailable";
+
   return (
     <button
       type="button"
@@ -1930,12 +1962,10 @@ function SectionRow({
         <span className={cn("size-2 shrink-0 rounded-full", toneClass(risk, status))} />
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">
-            {readLabel(record, ["section_id", "sectionId", "id"]) ?? "Section ID unavailable"}
+            {readLabel(record, ["section_id", "sectionId", "id", "section_code"]) ?? "Section ID unavailable"}
           </div>
           <div className="mt-0.5 truncate text-xs text-rail-ink/50">
-            {readLabel(record, ["start_station", "startStation", "from"]) ??
-              "Start station unavailable"}{" "}
-            → {readLabel(record, ["end_station", "endStation", "to"]) ?? "End station unavailable"}
+            {startStation} → {endStation}
           </div>
         </div>
       </div>
@@ -1982,10 +2012,10 @@ function NetworkDetailPanel({
           <DetailFields
             record={section}
             keys={[
-              ["Section ID", ["section_id", "sectionId", "id"]],
-              ["Start station", ["start_station", "from_station_code", "startStation", "from"]],
-              ["End station", ["end_station", "to_station_code", "endStation", "to"]],
-              ["Distance", ["distance", "distance_km", "distanceKm"]],
+              ["Section ID", ["section_id", "sectionId", "id", "section_code"]],
+              ["Start station", ["from_station_code", "start_station", "from_station_name", "startStation", "from"]],
+              ["End station", ["to_station_code", "end_station", "to_station_name", "endStation", "to"]],
+              ["Distance", ["distance_km", "distance", "distanceKm"]],
               ["Track configuration", ["track_configuration", "configuration"]],
               ["Electrification", ["electrification"]],
               ["Traffic class", ["traffic_class", "traffic_level", "trafficLevel"]],
@@ -2037,16 +2067,21 @@ function NetworkDetailPanel({
               <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
                 {maintenance.map((m, index) => {
                   const reqId = readLabel(m, ["request_id", "id", "task_id"]) ?? `MR-${index + 1}`;
+                  const aid = readLabel(m, ["asset_id"]) ?? "";
                   const dept = readLabel(m, ["department"]) ?? "Eng";
                   const status = readLabel(m, ["status"]) ?? "PENDING";
                   const sev = readNumber(m, ["severity"]) ?? 0;
+                  const desc = readLabel(m, ["description", "details"]);
                   return (
                     <div
                       key={recordKey(m, index)}
                       className="rounded-md border border-rail-ink/8 bg-rail-paper p-2.5 text-xs"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono font-bold text-rail-ink">{reqId}</span>
+                        <div className="flex items-center gap-1.5 font-mono">
+                          <span className="font-bold text-rail-ink">{reqId}</span>
+                          {aid && <span className="text-[10px] text-rail-blue">· {aid}</span>}
+                        </div>
                         <Badge
                           variant="outline"
                           className={cn(
@@ -2066,6 +2101,11 @@ function NetworkDetailPanel({
                           Sev: {sev >= 10 ? sev.toFixed(0) : (sev * 20).toFixed(0)}/100
                         </span>
                       </div>
+                      {desc && (
+                        <div className="mt-1.5 rounded bg-rail-amber/[0.06] border border-rail-amber/20 px-2 py-1 text-[11px] text-rail-ink/85 italic line-clamp-2">
+                          "{desc}"
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -2089,11 +2129,11 @@ function MaintenanceRow({
   selected: boolean;
   onClick: () => void;
 }) {
-  const reqId = readLabel(record, ["request_id", "task_id", "taskId", "id"]) ?? "—";
-  const assetId = readLabel(record, ["asset_id"]) ?? "—";
+  const reqId = maintenanceRequestId(record) ?? "—";
+  const assetIdVal = assetId(record) ?? "—";
   const assetType = readLabel(record, ["asset_type"]) || readLabel(record, ["maintenance_type"]) || "";
   const dept = readLabel(record, ["department", "department_name", "departmentName"]) ?? "—";
-  const sectionId = readLabel(record, ["section_id", "sectionId", "section"]) ?? "—";
+  const secId = sectionId(record) ?? readLabel(record, ["section"]) ?? "—";
   const sev = readNumber(record, ["severity"]) ?? 0;
   const crit = readNumber(record, ["criticality_score", "priority"]) ?? 0;
   const risk = readNumber(record, ["baseline_risk_score", "risk_score", "risk"]) ?? 0;
@@ -2117,7 +2157,7 @@ function MaintenanceRow({
         {reqId}
       </td>
       <td className="px-4 py-3">
-        <div className="font-mono text-[11px] font-semibold text-rail-ink/90">{assetId}</div>
+        <div className="font-mono text-[11px] font-semibold text-rail-ink/90">{assetIdVal}</div>
         {assetType && (
           <div className="text-[10px] text-rail-ink/50 truncate max-w-[130px]">{assetType}</div>
         )}
@@ -2126,7 +2166,7 @@ function MaintenanceRow({
         {dept}
       </td>
       <td className="px-4 py-3 font-mono text-[11px] font-semibold text-rail-ink/75">
-        {sectionId}
+        {secId}
       </td>
       <td className="px-4 py-3">
         <Badge
@@ -2215,7 +2255,21 @@ function MaintenanceDetailPanel({
   error: Error | null;
   onClose: () => void;
 }) {
-  const reqId = record ? (readText(record, ["request_id", "id", "task_id"]) ?? "") : "";
+  const reqId = record ? (maintenanceRequestId(record) ?? "") : "";
+  const secId = record ? (sectionId(record) ?? readLabel(record, ["section"]) ?? "") : "";
+
+  const sectionQuery = useQuery({
+    queryKey: ["planrail", "section", secId],
+    queryFn: () => api.section(secId),
+    enabled: Boolean(secId),
+  });
+  const sectionRecord = isRecord(sectionQuery.data) ? sectionQuery.data : null;
+  const startStation = sectionRecord
+    ? readLabel(sectionRecord, ["from_station_code", "start_station", "from_station_name"])
+    : null;
+  const endStation = sectionRecord
+    ? readLabel(sectionRecord, ["to_station_code", "end_station", "to_station_name"])
+    : null;
 
   const aiQuery = useQuery({
     queryKey: ["planrail", "ai", "predict", reqId],
@@ -2316,10 +2370,47 @@ function MaintenanceDetailPanel({
             </div>
           )}
 
+          {/* Field Description & Observation */}
+          {Boolean(readText(record, ["description", "details", "notes"])) && (
+            <div className="rounded-lg border border-rail-amber/30 bg-rail-amber/[0.04] p-3 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.1em] text-rail-amber">
+                <FileText className="size-3.5" /> FIELD OBSERVATION / DESCRIPTION
+              </div>
+              <p className="text-xs text-rail-ink/90 leading-relaxed font-sans">
+                {readText(record, ["description", "details", "notes"])}
+              </p>
+            </div>
+          )}
+
           <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-rail-ink/40 pt-1">
             RECORD ATTRIBUTES
           </div>
-          <DetailFields record={record} />
+          <DetailFields
+            record={{
+              ...record,
+              ...(startStation ? { start_station: startStation } : {}),
+              ...(endStation ? { end_station: endStation } : {}),
+            }}
+            keys={[
+              ["Request ID", ["request_id", "id", "task_id"]],
+              ["Asset ID", ["asset_id"]],
+              ["Asset Type", ["asset_type", "type"]],
+              ["Department", ["department"]],
+              ["Section ID", ["section_id", "section"]],
+              ...(startStation ? [["Start station", ["start_station"]]] as const : []),
+              ...(endStation ? [["End station", ["end_station"]]] as const : []),
+              ["Severity", ["severity"]],
+              ["Criticality Score", ["criticality_score"]],
+              ["Baseline Risk", ["baseline_risk_score", "risk_score"]],
+              ["Duration", ["duration_hours"]],
+              ["Status", ["status"]],
+              ["Created Date", ["created_date"]],
+              ["Due Date", ["due_date"]],
+              ["Overdue Days", ["overdue_days"]],
+              ["Maintenance Type", ["maintenance_type"]],
+              ["Description", ["description", "details", "notes"]],
+            ]}
+          />
 
           {/* Asset Maintenance History */}
           {Array.isArray((record as any).history) && (record as any).history.length > 0 && (
@@ -2521,25 +2612,40 @@ function DetailSkeleton() {
   );
 }
 
+export function sectionId(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["section_id", "sectionId", "section_code", "sectionCode", "id"]);
+}
+export function maintenanceRequestId(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["request_id", "requestId", "task_id", "taskId", "id"]);
+}
+export function assetId(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["asset_id", "assetId", "id"]);
+}
+export function trainNumber(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["train_number", "trainNumber", "number", "id"]);
+}
+export function freightTrainId(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["freight_train_id", "freightTrainId", "id"]);
+}
+export function blockId(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["block_id", "blockId", "block_code", "blockCode", "id"]);
+}
+export function stationId(record: JsonRecord | null | undefined): string | null {
+  return readLabel(record, ["station_id", "stationId", "station_code", "stationCode", "code", "id"]);
+}
 function recordId(record: JsonRecord) {
-  return readLabel(record, [
-    "section_id",
-    "sectionId",
-    "request_id",
-    "requestId",
-    "task_id",
-    "taskId",
-    "id",
-  ]);
+  return maintenanceRequestId(record) ?? sectionId(record) ?? assetId(record) ?? blockId(record) ?? trainNumber(record);
 }
 function recordKey(record: JsonRecord, index: number) {
   return recordId(record) ?? `record-${index}`;
 }
-function readLabel(record: JsonRecord, keys: readonly string[]) {
+function readLabel(record: JsonRecord | null | undefined, keys: readonly string[]) {
+  if (!record) return null;
   const value = scalar(record, keys);
   return value === null ? null : value;
 }
 function scalar(record: JsonRecord | null | undefined, keys: readonly string[]) {
+  if (!record) return null;
   const value = readValue(record, keys);
   if (typeof value === "string" && value.trim()) return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
@@ -2560,7 +2666,7 @@ function coordinates(record: JsonRecord) {
 }
 function assetSectionId(record: JsonRecord) {
   const value = readValue(record, ["section_id", "sectionId", "section"]);
-  if (isRecord(value)) return recordId(value);
+  if (isRecord(value)) return sectionId(value);
   if (typeof value === "number" || typeof value === "string") return String(value);
   return null;
 }

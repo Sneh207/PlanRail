@@ -20,6 +20,7 @@ import {
   ShieldAlert,
   Sparkles,
   Wrench,
+  FileText,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -62,7 +63,7 @@ export function MaintenanceDashboardPage() {
 
   const maintenanceQuery = useQuery({
     queryKey: ["planrail", "maintenance", "all_crew"],
-    queryFn: () => api.maintenance({ page_size: 150 }),
+    queryFn: () => api.maintenance({ page_size: 500 }),
   });
 
   const assetsQuery = useQuery({
@@ -186,13 +187,20 @@ export function MaintenanceDashboardPage() {
         description: emergencyDescription || `Urgent ${emergencyDepartment} emergency defect reported on section ${emergencySectionId}`,
       });
       if (res.status >= 200 && res.status < 300) {
-        setEmergencySuccess(`Emergency defect logged as ${res.data?.request_id || "new request"}!`);
+        const newReqId = res.data?.request_id;
+        setEmergencySuccess(`Emergency defect logged as ${newReqId || "new request"}!`);
+        if (newReqId) {
+          setSelectedRequestId(newReqId);
+        }
         void queryClient.invalidateQueries({ queryKey: ["planrail", "maintenance"] });
         void queryClient.invalidateQueries({ queryKey: ["planrail", "dashboard"] });
+        void queryClient.invalidateQueries({ queryKey: ["planrail", "sections"] });
+        void queryClient.invalidateQueries({ queryKey: ["planrail", "section"] });
         setTimeout(() => {
           setEmergencyOpen(false);
           setEmergencySuccess(null);
           setEmergencyDescription("");
+          setEmergencyAssetId("");
         }, 1200);
       } else {
         setEmergencyError(apiErrorMessage(res.data, "Failed to submit emergency issue"));
@@ -662,12 +670,30 @@ export function MaintenanceDashboardPage() {
                         )}
                       </div>
 
+                      {/* Field Observation / Reported Issue */}
+                      {Boolean(readText(selectedRecord, ["description", "details", "notes"])) && (
+                        <div className="rounded-lg border border-rail-amber/30 bg-rail-amber/[0.04] p-3 space-y-1">
+                          <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.1em] text-rail-amber">
+                            <FileText className="size-3.5" /> FIELD OBSERVATION / REPORTED DEFECT
+                          </div>
+                          <p className="text-xs text-rail-ink/90 leading-relaxed font-sans">
+                            {readText(selectedRecord, ["description", "details", "notes"])}
+                          </p>
+                        </div>
+                      )}
+
                       {/* Task Attributes */}
                       <div className="space-y-2 border-t border-rail-ink/8 pt-3 text-xs">
                         <div className="font-mono text-[10px] font-semibold tracking-[0.1em] text-rail-ink/40">
                           TASK SPECIFICATIONS
                         </div>
                         <div className="grid grid-cols-2 gap-2">
+                          <div className="rounded bg-rail-paper p-2">
+                            <div className="font-mono text-[9px] text-rail-ink/45">ASSET ID</div>
+                            <div className="font-mono font-semibold text-rail-blue">
+                              {readText(selectedRecord, ["asset_id"]) ?? "—"}
+                            </div>
+                          </div>
                           <div className="rounded bg-rail-paper p-2">
                             <div className="font-mono text-[9px] text-rail-ink/45">DEPARTMENT</div>
                             <div className="font-semibold text-rail-ink/80">
@@ -686,7 +712,7 @@ export function MaintenanceDashboardPage() {
                               {readNumber(selectedRecord, ["duration_hours"])} hrs
                             </div>
                           </div>
-                          <div className="rounded bg-rail-paper p-2">
+                          <div className="rounded bg-rail-paper p-2 col-span-2">
                             <div className="font-mono text-[9px] text-rail-ink/45">DUE DATE</div>
                             <div className="font-semibold text-rail-ink/80">
                               {readText(selectedRecord, ["due_date", "dueDate"])}
@@ -931,6 +957,39 @@ export function MaintenanceDashboardPage() {
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] text-rail-ink/50 mb-1">
+                    TARGET ASSET (SECTION {emergencySectionId})
+                  </label>
+                  <Select
+                    value={emergencyAssetId || "auto"}
+                    onValueChange={(val) => setEmergencyAssetId(val === "auto" ? "" : val)}
+                  >
+                    <SelectTrigger className="h-9 bg-rail-paper text-xs font-mono">
+                      <SelectValue placeholder="Auto-assign primary section asset" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto" className="font-mono text-xs">
+                        Auto-resolve primary {emergencySectionId} asset
+                      </SelectItem>
+                      {assetRecords
+                        .filter((a) => {
+                          const sec = readText(a, ["section_id", "sectionId", "section"]);
+                          return !sec || sec === emergencySectionId;
+                        })
+                        .map((a, idx) => {
+                          const aid = readText(a, ["asset_id", "assetId", "id"]) ?? `AST_${emergencySectionId}_${idx + 1}`;
+                          const atype = readText(a, ["asset_type", "type"]) ?? "Asset";
+                          return (
+                            <SelectItem key={aid} value={aid} className="font-mono text-xs">
+                              {aid} · {atype}
+                            </SelectItem>
+                          );
+                        })}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div>

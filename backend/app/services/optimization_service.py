@@ -48,7 +48,15 @@ class OptimizationService:
             OptimizationGenerateResponse with run metrics and scheduled block details.
         """
         target_date: date = request.target_date
-        max_block_duration_hours: float = request.max_block_duration_hours or 4.0
+        from app.services.admin_service import AdminService
+        admin_config = AdminService.get_or_create_config(db)
+        default_max_duration = admin_config.max_block_duration_hours if admin_config else 4.0
+        max_block_duration_hours: float = (
+            request.max_block_duration_hours
+            if request.max_block_duration_hours is not None
+            else default_max_duration
+        )
+
 
         if not isinstance(target_date, date):
             raise HTTPException(

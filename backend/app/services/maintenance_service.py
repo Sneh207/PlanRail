@@ -88,23 +88,38 @@ class MaintenanceService:
         maintenance_type: str = "Emergency Repair",
         asset_id: Optional[str] = None,
         asset_type: Optional[str] = None,
-        severity: float = 5.0,
-        criticality_score: float = 5.0,
+        severity: float = 90.0,
+        criticality_score: float = 90.0,
         duration_hours: float = 2.0,
         description: Optional[str] = None,
         due_date: Optional[any] = None,
     ) -> MaintenanceRequest:
         from datetime import date as dt_date
+        from app.models.asset import Asset
+
         count = db.query(MaintenanceRequest).count()
         req_id = f"EMG{count + 1:04d}"
-        if not asset_id:
-            from app.models.asset import Asset
+        while db.query(MaintenanceRequest).filter(MaintenanceRequest.request_id == req_id).first():
+            count += 1
+            req_id = f"EMG{count + 1:04d}"
+
+        if asset_id:
+            asset = db.query(Asset).filter(Asset.asset_id == asset_id).first()
+            if asset:
+                if not asset_type:
+                    asset_type = asset.asset_type
+                if not department:
+                    department = asset.department
+        else:
             asset = db.query(Asset).filter(Asset.section_id == section_id, Asset.department == department).first()
             if not asset:
                 asset = db.query(Asset).filter(Asset.section_id == section_id).first()
             asset_id = asset.asset_id if asset else f"AST_{section_id}_01"
             if not asset_type and asset:
                 asset_type = asset.asset_type
+
+        sev_val = float(severity)
+        crit_val = float(criticality_score)
 
         target_due = due_date.isoformat() if hasattr(due_date, "isoformat") else str(due_date or dt_date.today().isoformat())
         new_req = MaintenanceRequest(
@@ -114,13 +129,14 @@ class MaintenanceService:
             department=department,
             asset_type=asset_type or "Track / Permanent Way",
             maintenance_type=maintenance_type,
-            severity=severity,
-            criticality_score=criticality_score,
+            severity=sev_val,
+            criticality_score=crit_val,
             duration_hours=duration_hours,
             created_date=dt_date.today().isoformat(),
             due_date=target_due,
             overdue_days=0,
             baseline_risk_score=95.0,
+            description=description,
             status="PENDING",
         )
         db.add(new_req)

@@ -180,36 +180,85 @@ export interface AdminConfigUpdateRequest {
   dispatch_mode?: string;
 }
 
+export interface SubsystemHealth {
+  status: string;
+  message: string;
+  healthy: boolean;
+  version?: string;
+  framework?: string;
+  dialect?: string;
+  model_type?: string;
+  feature_count?: number;
+  decision_threshold?: number;
+  engine?: string;
+  supported_scenarios?: string[];
+  [key: string]: any;
+}
+
 export interface AdminHealthResponse {
   status: string;
-  backend: {
-    status: string;
-    version: string;
-    framework: string;
-  };
-  database: {
-    status: string;
-    dialect: string;
-    healthy: boolean;
-  };
-  ai_engine: {
+  backend: SubsystemHealth;
+  database: SubsystemHealth;
+  xgboost: SubsystemHealth;
+  shap: SubsystemHealth;
+  cp_sat: SubsystemHealth;
+  what_if: SubsystemHealth;
+  ai_engine?: {
     status: string;
     model_type: string;
     feature_count: number;
     decision_threshold: number;
     explainability: string;
   };
-  optimizer: {
+  optimizer?: {
     status: string;
     engine: string;
     max_time_limit_sec: number;
     deterministic_seed: number;
   };
-  what_if_engine: {
+  what_if_engine?: {
     status: string;
     supported_scenarios: string[];
   };
-  data_counts: {
+  data_counts?: {
+    stations: number;
+    sections: number;
+    assets: number;
+    maintenance_requests: number;
+    passenger_trains: number;
+    freight_movements: number;
+    traffic_windows: number;
+    optimized_blocks: number;
+    crew_teams: number;
+  };
+  timestamp: string;
+}
+
+
+export interface DatasetHealthItem {
+  dataset_name: string;
+  table_name: string;
+  count: number;
+  status: string;
+  provenance: string;
+  description: string;
+  last_verified?: string | null;
+}
+
+export interface DataQualityCheck {
+  check_id: string;
+  name: string;
+  category: string;
+  status: "PASSED" | "WARNING" | "FAILED" | string;
+  message: string;
+  details?: Record<string, any> | null;
+}
+
+export interface AdminOverviewResponse {
+  status: string;
+  database_connected: boolean;
+  database_dialect: string;
+  kpis: {
     stations: number;
     sections: number;
     assets: number;
@@ -218,9 +267,10 @@ export interface AdminHealthResponse {
     freight_movements: number;
     maintenance_windows: number;
     traffic_windows: number;
-    optimized_blocks: number;
-    crew_teams: number;
+    blocks: number;
   };
+  data_health: DatasetHealthItem[];
+  quality_checks: DataQualityCheck[];
   timestamp: string;
 }
 
@@ -387,4 +437,75 @@ export interface FreightTrainMovementResponse {
   reference_4?: string | null;
   reference_4_url?: string | null;
 }
+export interface TrainCreateRequest {
+  train_number: string;
+  train_name: string;
+  train_type?: string;
+  origin_code: string;
+  destination_code: string;
+  service_pattern?: string;
+  is_synthetic_schedule?: boolean;
+}
 
+export interface TrainUpdateRequest {
+  train_name?: string;
+  train_type?: string;
+  origin_code?: string;
+  destination_code?: string;
+  service_pattern?: string;
+}
+
+export interface SectionCreateRequest {
+  section_id?: string;
+  from_station_code: string;
+  to_station_code: string;
+  distance_km: number;
+  track_configuration?: string;
+  electrification?: string;
+  traffic_class?: string;
+  geometry?: string | null;
+}
+
+export interface SectionUpdateRequest {
+  distance_km?: number;
+  track_configuration?: string;
+  electrification?: string;
+  traffic_class?: string;
+  from_station_code?: string;
+  to_station_code?: string;
+}
+
+export interface StationCreateRequest {
+  station_code: string;
+  station_name: string;
+  latitude: number;
+  longitude: number;
+  km_from_ndls?: number | null;
+  station_id?: string;
+  source_type?: string | null;
+}
+
+export interface StationUpdateRequest {
+  station_name?: string;
+  latitude?: number;
+  longitude?: number;
+  km_from_ndls?: number | null;
+}
+
+export interface AdminAssetSummaryResponse {
+  total_assets: number;
+  department_breakdown: Record<string, number>;
+  asset_type_breakdown: Record<string, number>;
+  criticality_breakdown: Record<string, number>;
+  condition_distribution: Record<string, number>;
+  assets_by_section: Record<string, number>;
+}
+
+export interface AdminMaintenanceHealthResponse {
+  total_requests: number;
+  status_breakdown: Record<string, number>;
+  severity_breakdown: Record<string, number>;
+  department_breakdown: Record<string, number>;
+  overdue_count: number;
+  emergency_count: number;
+}

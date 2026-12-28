@@ -2,9 +2,69 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.section_service import SectionService
-from app.schemas import SectionResponse, PaginatedResponse, ErrorResponse
+from app.schemas import (
+    SectionResponse,
+    SectionCreateRequest,
+    SectionUpdateRequest,
+    PaginatedResponse,
+    ErrorResponse
+)
 
 router = APIRouter()
+
+
+@router.post(
+    "/sections",
+    response_model=SectionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create Railway Section",
+    responses={
+        400: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def create_section(
+    payload: SectionCreateRequest,
+    db: Session = Depends(get_db),
+):
+    return SectionService.create_section(db, payload)
+
+
+@router.patch(
+    "/sections/{section_id}",
+    response_model=SectionResponse,
+    summary="Update Railway Section",
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def update_section(
+    section_id: str,
+    payload: SectionUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    return SectionService.update_section(db, section_id, payload)
+
+
+@router.delete(
+    "/sections/{section_id}",
+    summary="Delete Railway Section",
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        500: {"model": ErrorResponse},
+    },
+)
+def delete_section(
+    section_id: str,
+    db: Session = Depends(get_db),
+):
+    SectionService.delete_section(db, section_id)
+    return {"message": f"Railway Section '{section_id}' successfully deleted."}
+
 
 @router.get(
     "/sections",

@@ -20,6 +20,7 @@ class MaintenanceRequest(Base):
     due_date: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     overdue_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     baseline_risk_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    status: Mapped[str] = mapped_column(String(50), default="PENDING", index=True, nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(String(500), default="PENDING", index=True, nullable=False)
 
 

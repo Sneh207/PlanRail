@@ -182,8 +182,22 @@ class TestOptimizationServiceAndAPI(unittest.TestCase):
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
+            conn.execute(text("""
+                CREATE TABLE admin_configuration (
+                    id INTEGER PRIMARY KEY DEFAULT 1,
+                    max_block_duration_hours FLOAT DEFAULT 4.0 NOT NULL,
+                    emergency_priority_multiplier FLOAT DEFAULT 1.5 NOT NULL,
+                    critical_freight_multiplier FLOAT DEFAULT 1.5 NOT NULL,
+                    high_freight_multiplier FLOAT DEFAULT 1.2 NOT NULL,
+                    auto_approval_threshold FLOAT DEFAULT 80.0 NOT NULL,
+                    corridor_speed_limit_kmh INTEGER DEFAULT 160 NOT NULL,
+                    dispatch_mode VARCHAR(50) DEFAULT 'AUTOMATIC_OPTIMIZATION' NOT NULL,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """))
 
             # Seed test data
+
             conn.execute(text("INSERT INTO stations (id, station_id, station_code, station_name, latitude, longitude, km_from_ndls) VALUES (1, 'ST001', 'NDLS', 'New Delhi', 28.64, 77.22, 0.0), (2, 'ST002', 'NZM', 'Nizamuddin', 28.58, 77.25, 7.0)"))
             conn.execute(text("INSERT INTO railway_sections (id, section_id, section_code, from_station_code, to_station_code, distance_km) VALUES (1, 'SEC_DEL_NZM', 'SEC_DEL_NZM', 'NDLS', 'NZM', 7.0), (2, 'SEC_NZM_FDB', 'SEC_NZM_FDB', 'NZM', 'NDLS', 21.0)"))
             conn.execute(text("INSERT INTO assets (id, asset_id, section_id, asset_type, department, criticality) VALUES (1, 'AST_TRK_01', 'SEC_DEL_NZM', 'Track', 'Engineering', 'CRITICAL'), (2, 'AST_SIG_01', 'SEC_DEL_NZM', 'Signal', 'Signalling', 'HIGH'), (3, 'AST_OHE_01', 'SEC_DEL_NZM', 'OHE', 'Electrical', 'HIGH')"))

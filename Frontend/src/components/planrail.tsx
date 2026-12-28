@@ -635,11 +635,14 @@ function ControllerAttentionSection({
     type: string;
     title: string;
     section_id: string;
-    details: string;
+    badge_text?: string;
+    badge_tone?: string;
+    details?: string;
     risk_score?: number;
     priority_score?: number;
     action_label: string;
-    action_path: string;
+    action_target?: string;
+    action_path?: string;
   }>;
   loading: boolean;
 }) {
@@ -689,10 +692,10 @@ function ControllerAttentionSection({
                   variant="outline"
                   className={cn(
                     "font-mono text-[8px] px-1 py-0",
-                    item.type === "CRITICAL_MAINTENANCE" && "border-rail-red/40 bg-rail-red/10 text-rail-red",
-                    item.type === "PENDING_BLOCK_DECISION" && "border-rail-blue/40 bg-rail-blue/10 text-rail-blue",
-                    item.type === "FEASIBLE_WINDOW" && "border-rail-green/40 bg-rail-green/10 text-rail-green",
-                    item.type === "OVERDUE_TASK" && "border-rail-amber/40 bg-rail-amber/10 text-rail-amber",
+                    (item.badge_tone === "red" || item.type === "CRITICAL_MAINTENANCE") && "border-rail-red/40 bg-rail-red/10 text-rail-red",
+                    (item.badge_tone === "amber" || item.type === "OVERDUE_TASK") && "border-rail-amber/40 bg-rail-amber/10 text-rail-amber",
+                    (item.badge_tone === "blue" || item.type === "PENDING_BLOCK_DECISION") && "border-rail-blue/40 bg-rail-blue/10 text-rail-blue",
+                    (item.badge_tone === "green" || item.type === "FEASIBLE_WINDOW" || item.type === "UPCOMING_WINDOW") && "border-rail-green/40 bg-rail-green/10 text-rail-green",
                   )}
                 >
                   {item.section_id}
@@ -704,7 +707,7 @@ function ControllerAttentionSection({
               </div>
 
               <p className="mt-1 text-[11px] leading-relaxed text-rail-ink/65 line-clamp-2">
-                {item.details}
+                {item.badge_text ?? item.details ?? ""}
               </p>
 
               {(item.risk_score != null || item.priority_score != null) && (
@@ -722,7 +725,12 @@ function ControllerAttentionSection({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => navigate({ to: item.action_path })}
+              onClick={() => {
+                const target = item.action_target || item.action_path || "/maintenance";
+                if (target.startsWith("/")) {
+                  navigate({ to: target as any });
+                }
+              }}
               className="mt-3 h-7 w-full justify-between border-rail-ink/15 text-[10px] font-mono hover:bg-rail-blue/10 hover:text-rail-blue hover:border-rail-blue/30"
             >
               <span>{item.action_label}</span>

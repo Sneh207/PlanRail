@@ -47,6 +47,19 @@ def init_db() -> None:
     # Create only missing application tables
     Base.metadata.create_all(bind=engine)
 
+    # Ensure description column exists in maintenance_requests table
+    try:
+        from sqlalchemy import inspect
+        with engine.connect() as conn:
+            insp = inspect(conn)
+            cols = [c["name"] for c in insp.get_columns("maintenance_requests")]
+            if "description" not in cols:
+                conn.execute(text("ALTER TABLE maintenance_requests ADD COLUMN description VARCHAR(500)"))
+                conn.commit()
+                logger.info("Added description column to maintenance_requests table.")
+    except Exception as e:
+        logger.debug("Database maintenance_requests description column note: %s", e)
+
     # If SQLite has task_compatibility table, ensure maintenance_compatibility view exists
     try:
         with engine.connect() as conn:
